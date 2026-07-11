@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Typosquat / Phishing Domain Detector</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131722;
+    --border: #232838;
+    --text: #e6e9ef;
+    --muted: #8b93a7;
+    --accent: #5b8cff;
+    --critical: #e5484d;
+    --high: #f5793a;
+    --medium: #e8c547;
+    --low: #4fb0ff;
+    --none: #4b5162;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 2.5rem 1.5rem 4rem;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
+  .subtitle { color: var(--muted); margin: 0 0 2rem; font-size: 0.95rem; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  form { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 0.35rem; }
+  .field label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  input[type="text"] {
+    background: #0d1119;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.6rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    min-width: 220px;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 0.65rem 1.4rem;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button:hover:not(:disabled) { background: #4675e0; }
+  .status { color: var(--muted); font-size: 0.9rem; margin-top: 0.75rem; min-height: 1.2em; }
+  .error { color: var(--critical); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.04em; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .tier {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #0b0e14;
+  }
+  .tier-critical { background: var(--critical); color: white; }
+  .tier-high { background: var(--high); color: #1a0a00; }
+  .tier-medium { background: var(--medium); }
+  .tier-low { background: var(--low); }
+  .tier-none { background: var(--none); color: #d7dae0; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.35rem; }
+  .yes { color: #6fdc8c; }
+  .no { color: var(--muted); }
+  .domain-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .summary { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1.1rem; min-width: 110px; }
+  .stat .n { font-size: 1.4rem; font-weight: 700; }
+  .stat .l { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  select {
+    background: #0d1119;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.6rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+  footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; text-align: center; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Typosquat / Phishing Domain Detector</h1>
+  <p class="subtitle">Generates likely lookalike domains for a target brand and checks which ones pose a real phishing risk.</p>
+
+  <div class="panel">
+    <form id="scan-form">
+      <div class="field">
+        <label for="domain">Target domain</label>
+        <input type="text" id="domain" placeholder="example.com" required />
+      </div>
+      <div class="field">
+        <label for="brand">Brand name (optional)</label>
+        <input type="text" id="brand" placeholder="Example Inc." />
+      </div>
+      <div class="field">
+        <label for="min-tier">Min. tier shown</label>
+        <select id="min-tier">
+          <option value="none" selected>All</option>
+          <option value="low">Low+</option>
+          <option value="medium">Medium+</option>
+          <option value="high">High+</option>
+          <option value="critical">Critical only</option>
+        </select>
+      </div>
+      <button type="submit" id="submit-btn">Scan</button>
+    </form>
+    <div class="status" id="status"></div>
+    <div class="status">Checks up to 60 candidates by default, sampled across all techniques (WHOIS/DNS/SSL/content lookups are network-bound). For a deeper scan, use the CLI with a higher <code>--limit</code>.</div>
+  </div>
+
+  <div id="summary" class="summary" style="display:none;"></div>
+
+  <div class="panel" id="results-panel" style="display:none;">
+    <table id="results-table">
+      <thead>
+        <tr>
+          <th>Tier</th>
+          <th>Score</th>
+          <th>Domain</th>
+          <th>Technique</th>
+          <th>Registered</th>
+          <th>DNS</th>
+          <th>MX</th>
+          <th>SSL</th>
+          <th>Similarity</th>
+        </tr>
+      </thead>
+      <tbody id="results-body"></tbody>
+    </table>
+  </div>
+
+  <footer>
+    Runs entirely against public WHOIS/DNS/HTTP — no paid APIs. Results are best-effort; always verify manually before taking action.
+  </footer>
+</div>
+
+<script>
+const form = document.getElementById('scan-form');
+const statusEl = document.getElementById('status');
+const submitBtn = document.getElementById('submit-btn');
+const resultsPanel = document.getElementById('results-panel');
+const resultsBody = document.getElementById('results-body');
+const summaryEl = document.getElementById('summary');
+const minTierSelect = document.getElementById('min-tier');
+
+let lastResults = [];
+
+const TIER_ORDER = { none: 0, low: 1, medium: 2, high: 3, critical: 4 };
+
+function render(results) {
+  lastResults = results;
+  renderFiltered();
+
+  const counts = { critical: 0, high: 0, medium: 0, low: 0, none: 0 };
+  results.forEach(r => counts[r.risk_tier] = (counts[r.risk_tier] || 0) + 1);
+
+  summaryEl.style.display = 'flex';
+  summaryEl.innerHTML = ['critical', 'high', 'medium', 'low'].map(t =>
+    `<div class="stat"><div class="n">${counts[t] || 0}</div><div class="l">${t}</div></div>`
+  ).join('') + `<div class="stat"><div class="n">${results.length}</div><div class="l">total checked</div></div>`;
+}
+
+function renderFiltered() {
+  const threshold = TIER_ORDER[minTierSelect.value];
+  const rows = lastResults.filter(r => TIER_ORDER[r.risk_tier] >= threshold);
+  resultsPanel.style.display = 'block';
+
+  if (!rows.length) {
+    resultsBody.innerHTML = `<tr><td colspan="9" style="color:var(--muted); text-align:center; padding:1.5rem;">No candidates at this tier.</td></tr>`;
+    return;
+  }
+
+  resultsBody.innerHTML = rows.map(r => `
+    <tr>
+      <td><span class="tier tier-${r.risk_tier}">${r.risk_tier}</span></td>
+      <td>${r.risk_score}</td>
+      <td class="domain-cell">${escapeHtml(r.domain)}</td>
+      <td>${escapeHtml(r.technique)}</td>
+      <td class="${r.registered ? 'yes' : 'no'}">${r.registered ? 'yes' : 'no'}</td>
+      <td class="${r.dns_a.length ? 'yes' : 'no'}">${r.dns_a.length ? 'yes' : 'no'}</td>
+      <td class="${r.dns_mx.length ? 'yes' : 'no'}">${r.dns_mx.length ? 'yes' : 'no'}</td>
+      <td class="${r.ssl_valid ? 'yes' : 'no'}">${r.ssl_valid ? 'yes' : 'no'}</td>
+      <td>${r.live ? r.content_similarity.toFixed(0) + '%' : '-'}</td>
+    </tr>
+  `).join('');
+}
+
+function escapeHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+minTierSelect.addEventListener('change', renderFiltered);
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const domain = document.getElementById('domain').value.trim();
+  const brand = document.getElementById('brand').value.trim();
+  if (!domain) return;
+
+  submitBtn.disabled = true;
+  statusEl.className = 'status';
+  statusEl.textContent = 'Generating permutations and checking candidates — this can take a minute...';
+  resultsPanel.style.display = 'none';
+  summaryEl.style.display = 'none';
+
+  try {
+    const resp = await fetch('/api/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain, brand }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error(data.detail || 'Scan failed');
+    }
+    statusEl.textContent = `Checked ${data.total_candidates} candidate domain(s) for "${data.domain}".`;
+    render(data.results);
+  } catch (err) {
+    statusEl.className = 'status error';
+    statusEl.textContent = err.message;
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
