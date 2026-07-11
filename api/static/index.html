@@ -39,7 +39,7 @@
   form { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; }
   .field { display: flex; flex-direction: column; gap: 0.35rem; }
   .field label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-  input[type="text"] {
+  input[type="text"], input[type="number"] {
     background: #0d1119;
     border: 1px solid var(--border);
     color: var(--text);
@@ -48,7 +48,8 @@
     font-size: 0.95rem;
     min-width: 220px;
   }
-  input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  input[type="number"] { min-width: 100px; }
+  input[type="text"]:focus, input[type="number"]:focus { outline: none; border-color: var(--accent); }
   button {
     background: var(--accent);
     color: white;
@@ -127,10 +128,14 @@
           <option value="critical">Critical only</option>
         </select>
       </div>
+      <div class="field">
+        <label for="max-candidates">Max candidates</label>
+        <input type="number" id="max-candidates" value="60" min="1" max="300" step="1" />
+      </div>
       <button type="submit" id="submit-btn">Scan</button>
     </form>
     <div class="status" id="status"></div>
-    <div class="status">Checks up to 60 candidates by default, sampled across all techniques (WHOIS/DNS/SSL/content lookups are network-bound). For a deeper scan, use the CLI with a higher <code>--limit</code>.</div>
+    <div class="status">Candidates are sampled across all generation techniques (TLD swaps, homoglyphs, etc. always represented). Each one is a live WHOIS/DNS/SSL/content lookup, so higher counts take proportionally longer.</div>
   </div>
 
   <div id="summary" class="summary" style="display:none;"></div>
@@ -222,6 +227,8 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const domain = document.getElementById('domain').value.trim();
   const brand = document.getElementById('brand').value.trim();
+  const limitInput = parseInt(document.getElementById('max-candidates').value, 10);
+  const limit = Number.isFinite(limitInput) ? Math.min(300, Math.max(1, limitInput)) : 60;
   if (!domain) return;
 
   submitBtn.disabled = true;
@@ -234,7 +241,7 @@ form.addEventListener('submit', async (e) => {
     const resp = await fetch('/api/scan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domain, brand }),
+      body: JSON.stringify({ domain, brand, limit }),
     });
     const data = await resp.json();
     if (!resp.ok) {

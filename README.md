@@ -1,9 +1,34 @@
 # Typosquat / Phishing Domain Detector
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A small security tool that takes a brand's real domain, generates the
 lookalike ("typosquat") domains an attacker would plausibly register, and
 checks which of those candidates show real signs of active phishing
 infrastructure rather than just being parked or unregistered.
+
+![Web UI screenshot](docs/screenshot.png)
+
+## Quick start
+
+```bash
+git clone https://github.com/jaineeldev/typosquat-detector.git
+cd typosquat-detector
+python -m venv .venv
+.venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+
+python cli.py --domain example.com --brand "Example"   # CLI
+python api/main.py                                      # or: web UI, opens automatically
+```
+
+### Just want to run it? No Python required
+
+Grab the standalone Windows build from the [Releases](https://github.com/jaineeldev/typosquat-detector/releases)
+page, download `typosquat-detector.exe`, and double-click it — it starts the
+local server and opens the web UI in your browser automatically, no install
+or command line needed. (Windows SmartScreen may warn about an unsigned exe
+on first run — click "More info" → "Run anyway".)
 
 ## Why this matters
 
@@ -148,7 +173,11 @@ automatically opens your default browser to the app after ~1.25s, so there's
 nothing to type or paste. This works identically whether it's run as a
 script or packaged as a `.exe`.
 
-To run it directly:
+Don't want to build it yourself? Grab the pre-built `typosquat-detector.exe`
+from the [Releases](https://github.com/jaineeldev/typosquat-detector/releases)
+page instead and skip straight to double-clicking it.
+
+To run it directly from source:
 
 ```bash
 python api/main.py
@@ -184,8 +213,9 @@ To keep the web UI responsive and avoid tripping reverse-proxy or serverless
 request timeouts, `POST /api/scan` defaults to checking 60 candidates,
 sampled across every generation technique (so TLD swaps, homoglyphs, etc.
 are always represented even when capped) rather than an arbitrary
-alphabetical slice. Pass a higher `limit` (up to 300) for a deeper scan, or
-prefer the CLI for large/offline scans:
+alphabetical slice. The web UI has a "Max candidates" field (up to 300) if
+you want a deeper scan without leaving the browser; for large/offline scans
+the CLI is still the better fit since it isn't bound by an HTTP request:
 
 ```bash
 python cli.py --domain example.com --limit 300 --workers 16 --json full.json
@@ -209,3 +239,7 @@ extended timeout configuration for large ones.
 - This tool is for defensive brand-protection monitoring. It only reads
   public WHOIS/DNS/HTTP data about candidate domains; it does not interact
   with or attempt to access anything behind authentication.
+
+## License
+
+[MIT](LICENSE) — free to use, modify, and distribute with attribution.
